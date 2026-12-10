@@ -1,9 +1,10 @@
 # Multi-sport architecture
 
-Status: **proposal** (November 2026) for the racket sports; **football joined in December
-2026** with an engine of its own (section 6). This document says what is shared between
-sports, what each sport must provide, and how to get there without breaking the badminton
-engine.
+Status: **proposal** (November 2026) for the racket sports, of which the first pieces now exist
+(section 7); **football joined in December 2026** with an engine of its own (section 6), and
+**beach tennis** the same month as the first profile of the shared engine (section 7.1). This
+document says what is shared between sports, what each sport must provide, and how to get
+there without breaking the badminton engine.
 
 ## 1. What changes from one sport to another
 
@@ -41,6 +42,10 @@ So "different ways of computing movements" splits into three layers:
    shot types, the score state machine, coaching rules, HUD vocabulary.
 
 ## 2. Target layout
+
+The layout below is the target: the badminton engine is still one package rather than a set of
+`core/video.py`, `core/pose.py`, … modules. Section 7 says what exists today, and where a new
+sport plugs in.
 
 ```
 backend/nitomatch/
@@ -191,3 +196,97 @@ What a team sport taught the proposal above: a sport may need several cameras (a
 match file that holds what is known before the analysis. When `nitobad` moves to
 `nitomatch/core`, the device, encoder, job queue and exchange modules are the first to become
 common; calibration and tracking will tell whether they can be.
+
+## 7. Where the sports code is today (December 2026)
+
+The layout of section 2 is still a target: the badminton engine is one package, not yet a
+`core/video.py`, a `core/pose.py` and so on. What exists is the part a new sport plugs into,
+and two sports plugged into it in the two ways section 6 describes.
+
+```
+backend/nitomatch/
+  core/                     sport-agnostic: imports no sport, and nothing of nitobad
+    court.py                CourtSpec, Segment: dimensions, net, painted lines
+    flight.py               FlightSpec: the drag of the object in play
+    scoring.py              Score, MatchFormat, play, match_from_rallies: the tennis-family
+                            score state machine (points, games, sets, tie-breaks), from the
+                            sequence of points a video decided
+    sport.py                Sport, SPORTS, register(), sport(), knows(): the profiles by id,
+                            loaded lazily from the sport packages
+  sports/
+    __init__.py             one package per sport
+    beach_tennis/           a profile of the shared engine (7.1)
+    football/               an engine of its own (6)
+backend/nitobad/            the badminton engine, same behaviour as before
+  courts.py                 BADMINTON, and CourtSpec/Segment re-exported from the core
+  sports.py                 the badminton profile; it registers itself when imported
+```
+
+Two rules keep the cycle out:
+
+- `nitomatch/core` imports no sport and nothing of `nitobad`, so it loads on its own;
+- a sport package imports the core and never `nitobad`, so the core can load it — which it
+  does lazily, the first time a profile is asked for — without importing the engine back.
+
+A profile registers itself when its module is imported. `sport("beach_tennis")` therefore
+resolves without anybody importing `nitomatch.sports.beach_tennis`, and `sport(None)` or
+`sport("")` is badminton as it always was; the badminton profile is the engine's, registered
+by `nitobad.sports` when it is imported, which the pipeline does before it asks for a profile.
+
+### 7.1 A profile: what the sport changes, on the engine the others use
+
+Beach tennis needed no pipeline of its own. Calibration, pose, tracking, movement, the HUD
+video, the 3D replay, the jobs and the routes are the engine's. The sport brought what really
+changes from badminton:
+
+- **its court** — 16 × 8 m, a taut net at 1.70 m (1.80 m for men and U18 boys), four boundary
+  lines and no service box (ITF Rule 1 and Appendix I);
+- **its ball** — a `FlightSpec` of its own (L ≈ 49 m): it barely feels the air, where a shuttle
+  drops out of it;
+- **the rule of a point** (`rally.py`) — the ball is volleyed, so the first ground contact ends
+  the point: inside the opponent's court the last hitter wins it, outside or in the net they
+  lose it; no bounce phase exists;
+- **its score** (`match.py`) — the tennis state machine with the beach tennis format: no-ad
+  games, tie-break sets, a 10-point match tie-break in place of the deciding set;
+- **its contacts** (`contacts.py`) — the rackets on the ball, read from the ball track.
+
+There is no ball tracker for it yet, which is the other half of the reason not to fork the
+pipeline: the ball comes from a track, or from a simulation in the tests, so there is no
+per-sport step to carry. A tracker, when one exists, plugs into the shared ball step; the app
+lists the sport as `preview` meanwhile.
+
+To add a profile:
+
+1. `nitomatch/sports/<sport>/court.py`: the `CourtSpec` (dimensions, net, lines) and the lines
+   to draw.
+2. `.../match.py` for a tennis-family score, or the sport's own rule of a point.
+3. `.../sport.py`: the `Sport` profile — court, object, scoring, `FlightSpec`, and the format
+   (`match`) when it is scored like tennis.
+4. `.../__init__.py`: import them and call `core.sport.register(...)`; that is all it takes
+   for `sport("<sport>")` and `/api/sports` to find the sport.
+5. The events that are the sport's own (`rally.py`, `contacts.py` here), with their unit tests:
+   none of it needs a GPU. The court and the rules get their own test files beside the
+   badminton ones (`test_<sport>_court.py` next to `test_courts.py`).
+6. Frontend: `frontend/src/lib/sports.ts` lists the sport with its `status`; `lib/sport.ts`
+   already reads the sport from the address and from `meta.sport`, so the routes, the setup
+   wizard and the HUD preview follow without more work.
+
+### 7.2 An engine: its own pipeline, next to the others
+
+Football is the other model, and section 6 says why: several cameras, identities that last a
+whole match, a match file prepared before the analysis, no HUD video. None of that is a
+variation on the racket pipeline, so `sports/football/` keeps its own steps (`cli.py`,
+`app.py`, `api.py`, `exchange.py`, one module per step, each usable alone) and its own screens
+under `frontend/src/football/`. What is shared is the shell: one server, one interface with a
+sport switch, one analysis at a time on the graphics card, the device and encoder modules, the
+match format and the bundles.
+
+To add an engine: its own package with a `cli.py` for each step, an `app.py` the interface
+drives, an `api.py` mounted by `nitobad.api`, an `exchange.py` for its bundles, its knowledge
+under `knowledge/<sport>/` when it has coaching rules, its views under `frontend/src/<sport>/`,
+and its tests under `backend/tests/<sport>/`.
+
+**Which model?** A profile when the sport is the same work on another court, with another ball
+and another score — a racket sport, one or two fixed cameras. An engine when the sport has a
+subject matter of its own (a pitch, teams, identities, actions) that no racket-sport module
+computes.
