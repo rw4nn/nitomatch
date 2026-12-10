@@ -11,7 +11,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .court import Court, court_lines
+from .court import Court
+from .courts import BADMINTON, CourtSpec
 
 
 def line_mask(frame: np.ndarray, tophat_min: int = 28, sat_max: int = 90, dark: bool = False) -> np.ndarray:
@@ -33,7 +34,7 @@ def line_mask(frame: np.ndarray, tophat_min: int = 28, sat_max: int = 90, dark: 
 
 def _samples(court: Court, step_m: float = 0.1) -> np.ndarray:
     pts = []
-    for p0, p1 in court_lines():
+    for p0, p1 in court.spec.lines:
         p0, p1 = np.array(p0, float), np.array(p1, float)
         n = max(2, int(np.linalg.norm(p1 - p0) / step_m))
         t = np.linspace(0, 1, n)[:, None]
@@ -55,11 +56,11 @@ def plausible(corners: np.ndarray, shape) -> bool:
     return bool(np.all(cross > 0) or np.all(cross < 0))
 
 
-def score(corners: np.ndarray, soft: np.ndarray) -> float:
+def score(corners: np.ndarray, soft: np.ndarray, spec: CourtSpec = BADMINTON) -> float:
     if not plausible(corners, soft.shape):
         return 0.0
     try:
-        pts = _samples(Court(corners))
+        pts = _samples(Court(corners, spec))
     except Exception:
         return 0.0
     h, w = soft.shape
@@ -79,11 +80,12 @@ def refine(
     iters: int = 3,
     origin: np.ndarray | None = None,
     max_shift: float | None = None,
+    spec: CourtSpec = BADMINTON,
 ) -> np.ndarray:
     """Greedy coordinate search; with max_shift, no corner moves further than that
     from `origin` (the corners placed by hand): the snap only fine-tunes them."""
     best = corners.copy()
-    best_s = score(best, soft)
+    best_s = score(best, soft, spec)
     for step in (4, 2, 1):
         for _ in range(iters):
             improved = False
@@ -105,7 +107,7 @@ def refine(
     return best
 
 
-def snap_corners(frame: np.ndarray, corners) -> dict:
+def snap_corners(frame: np.ndarray, corners, spec: CourtSpec = BADMINTON) -> dict:
     """Refine user-placed corners so the court model sits on the painted lines."""
     H, W = frame.shape[:2]
     scale = 1280 / max(H, W) if max(H, W) > 1280 else 1.0
@@ -120,9 +122,9 @@ def snap_corners(frame: np.ndarray, corners) -> dict:
             soft = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), sigma)
             soft = soft / max(soft.max(), 1e-6)
             if before is None:
-                before = score(c, soft)
-            c = refine(c, soft, radius=radius, iters=2, origin=c0, max_shift=max_shift)
-        after = score(c, soft)
+                before = score(c, soft, spec)
+            c = refine(c, soft, radius=radius, iters=2, origin=c0, max_shift=max_shift, spec=spec)
+        after = score(c, soft, spec)
         # a dense mask scores high by chance: compare polarities by the lift over its density
         lift = after / max(float(soft.mean()), 1e-6)
         return lift, c, before, after

@@ -19,7 +19,8 @@ import numpy as np
 from .analysis import Analysis, PlayerTrack
 from .camera import Camera
 from .coach import load_knowledge
-from .court import COURT_WIDTH, NET_Y, Court
+from .court import Court
+from .courts import BADMINTON, CourtSpec
 from .detect import Detection, PoseDetector
 from .events import Hit, Rally
 from .hud import HudOptions, HudRenderer, TextRenderer, player_colors
@@ -62,15 +63,16 @@ def _scaled(d: Detection, s: float, court: Court) -> Detection:
     return e
 
 
-def _synthetic_people(pps: int) -> list[np.ndarray]:
+def _synthetic_people(pps: int, spec: CourtSpec = BADMINTON) -> list[np.ndarray]:
     """Typical positions (court metres) when nobody was detected."""
+    w, ny = spec.width, spec.net_y
     if pps == 1:
-        return [np.array([3.05, NET_Y - 3.3]), np.array([3.05, NET_Y + 3.3])]
+        return [np.array([w / 2, ny - 3.3]), np.array([w / 2, ny + 3.3])]
     return [
-        np.array([1.7, NET_Y - 2.4]),
-        np.array([4.4, NET_Y - 4.6]),
-        np.array([4.3, NET_Y + 2.1]),
-        np.array([1.8, NET_Y + 4.5]),
+        np.array([0.28 * w, ny - 2.4]),
+        np.array([0.72 * w, ny - 4.6]),
+        np.array([0.70 * w, ny + 2.1]),
+        np.array([0.30 * w, ny + 4.5]),
     ]
 
 
@@ -85,11 +87,13 @@ def build(
     hud: dict,
     scene: str = "rally",
     player_boxes=None,
+    spec: CourtSpec | None = None,
 ) -> tuple[Analysis, np.ndarray, int]:
+    spec = spec or BADMINTON
     o = HudOptions.from_dict(hud)
     frame, s, dets = _frame_and_people(video, t, detect=True)
     h, w = frame.shape[:2]
-    court = Court(np.asarray(corners, dtype=np.float64) * s)
+    court = Court(np.asarray(corners, dtype=np.float64) * s, spec)
     cam = Camera.calibrate(court, w, h)
     pps = 1 if mode == "singles" else 2
     n_players = 2 * pps
@@ -171,7 +175,7 @@ def build(
     # a smash by side B towards side A
     hitter = players[pps]
     contact = np.array([hitter.pos[i][0], hitter.pos[i][1], 2.7])
-    target = np.array([COURT_WIDTH * 0.3, NET_Y - 4.2])
+    target = np.array([spec.width * 0.3, spec.net_y - 4.2])
     hd = target - contact[:2]
     hd /= np.linalg.norm(hd)
     el = np.radians(-9.0)
@@ -263,7 +267,8 @@ def render(
     hud: dict,
     scene: str = "rally",
     player_boxes=None,
+    spec: CourtSpec | None = None,
 ) -> np.ndarray:
-    a, frame, i = build(video, fps, corners, mode, t, team_names, player_names, hud, scene, player_boxes)
+    a, frame, i = build(video, fps, corners, mode, t, team_names, player_names, hud, scene, player_boxes, spec)
     with _lock:
         return HudRenderer(a, HudOptions.from_dict(hud), text=_text).render(frame.copy(), i)

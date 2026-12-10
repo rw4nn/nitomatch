@@ -24,10 +24,11 @@ from PIL import Image
 from nitomatch.sports.football.api import build_router as football_router
 from nitomatch.sports.football.app import App as FootballApp
 
-from . import exchange, hud_preview, replay, service
+from . import exchange, hud_preview, replay, service, sports
 from .config import DATA_DIR, ROOT_DIR, env_raw, settings
 from .export import match_document
 from .court_detect import snap_corners
+from .courts import CourtSpec
 from .jobs import JobStore
 from .pipeline import JobSettings, calibrate_camera, ensure_scene, preview_players
 from .scoring import check_sequence, parse_scores
@@ -84,6 +85,7 @@ class Corners(BaseModel):
 
 class PreviewRequest(Corners):
     mode: Literal["singles", "doubles"] = "doubles"
+    sport: str = "badminton"
 
 
 class CameraRequest(Corners):
@@ -194,6 +196,7 @@ class HitOverride(BaseModel):
 class StartRequest(BaseModel):
     corners: list[list[float]] = Field(min_length=4, max_length=4)
     mode: Literal["singles", "doubles"] = "doubles"
+    sport: str = "badminton"
     init_time: float = 0.0
     team_names: list[str] = Field(default_factory=lambda: ["", ""], max_length=2)
     player_names: list[str] = Field(default_factory=list, max_length=4)
@@ -234,6 +237,11 @@ def _job(job_id: str) -> dict:
         raise HTTPException(404, "job not found")
 
 
+def _job_spec(job: dict) -> CourtSpec:
+    """The court the job is analysed on: the sport chosen when it was started."""
+    return sports.sport((job.get("settings") or {}).get("sport") or "badminton").court
+
+
 def _jpeg(frame, quality: int = 88) -> Response:
     ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
     if not ok:
@@ -256,6 +264,12 @@ def health() -> dict:
         "pose_model": settings.pose_model,
         "shuttle_model": ShuttleTracker.available(),
     }
+
+
+@app.get("/api/sports")
+def list_sports() -> list[dict]:
+    """The sports the engine can analyse, with their court and their scoring."""
+    return [s.to_json() for s in sports.SPORTS.values()]
 
 
 @app.get("/api/jobs")
@@ -345,8 +359,8 @@ def frame(job_id: str, t: float = 0.0):
 
 @app.post("/api/jobs/{job_id}/court/snap")
 def court_snap(job_id: str, req: Corners) -> dict:
-    _job(job_id)
-    return snap_corners(read_frame(store.video_path(job_id), req.t), req.corners)
+    job = _job(job_id)
+    return snap_corners(read_frame(store.video_path(job_id), req.t), req.corners, _job_spec(job))
 
 
 @app.post("/api/jobs/{job_id}/court/camera")
@@ -356,7 +370,13 @@ def court_camera(job_id: str, req: CameraRequest) -> dict:
     job = _job(job_id)
     meta = job.get("meta") or {}
     cam = calibrate_camera(
-        store.video_path(job_id), req.corners, int(meta["width"]), int(meta["height"]), req.focal, store.dir(job_id)
+        store.video_path(job_id),
+        req.corners,
+        int(meta["width"]),
+        int(meta["height"]),
+        req.focal,
+        store.dir(job_id),
+        spec=_job_spec(job),
     )
     return cam.to_json()
 
@@ -377,6 +397,7 @@ def hud_preview_frame(job_id: str, req: HudPreviewRequest):
         req.hud.model_dump(),
         req.scene,
         req.player_boxes,
+        spec=_job_spec(job),
     )
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
     if not ok:
@@ -469,12 +490,16 @@ def delete_template(name: str) -> list[dict]:
 @app.post("/api/jobs/{job_id}/players/preview")
 def players_preview(job_id: str, req: PreviewRequest) -> dict:
     _job(job_id)
-    return preview_players(store.video_path(job_id), req.corners, req.mode, req.t)
+    return preview_players(store.video_path(job_id), req.corners, req.mode, req.t, req.sport)
 
 
 @app.post("/api/jobs/{job_id}/start")
 def start(job_id: str, req: StartRequest) -> dict:
     _job(job_id)
+    try:
+        sports.sport(req.sport)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
     try:
         seq = parse_scores(req.score_sequence)
         check_sequence(seq, tuple(req.score_start))

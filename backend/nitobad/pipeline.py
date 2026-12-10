@@ -25,6 +25,8 @@ from .scoring import parse_scores
 from .coach import coach_report
 from .config import settings
 from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, Court
+from .courts import CourtSpec
+from . import sports
 from .detect import Detection, PoseDetector, foot_point
 from .events import analyze_events, events_stats
 from .hud import HudOptions, HudRenderer, player_colors
@@ -68,6 +70,7 @@ def _noop(stage: str, frac: float) -> None:
 class JobSettings:
     corners: list[list[float]]
     mode: str = "doubles"  # "singles" | "doubles"
+    sport: str = "badminton"  # which sport profile (sports.py); badminton by default
     init_time: float = 0.0  # a moment where every player is visible
     team_names: list[str] = field(default_factory=lambda: ["", ""])
     player_names: list[str] = field(default_factory=list)  # slot order: side A by x, then side B by x
@@ -88,6 +91,11 @@ class JobSettings:
     @property
     def players_per_side(self) -> int:
         return 1 if self.mode == "singles" else 2
+
+    @property
+    def profile(self) -> sports.Sport:
+        """The sport this job analyses: a badminton job, unless it names another one."""
+        return sports.sport(self.sport)
 
     def names(self) -> list[str]:
         n = self.players_per_side
@@ -272,13 +280,13 @@ def zoom_detect(
 
 
 # ------------------------------------------------------------------- preview
-def preview_players(video: Path, corners, mode: str, t: float) -> dict:
+def preview_players(video: Path, corners, mode: str, t: float, sport: str = "badminton") -> dict:
     """Detect players on a single frame so the user can name them before processing.
 
     `detections` holds everybody seen, with `side`: the side whose player they could be
     (None: too far from the court to be followed), so that the user can point at the right
     person when the pick is wrong; the boxes chosen go back as JobSettings.player_boxes."""
-    court = Court(np.array(corners))
+    court = Court(np.array(corners), sports.sport(sport).court)
     frame = read_frame(video, t)
     detector = PoseDetector.shared()
     dets = detector.detect([frame])[0]
@@ -320,7 +328,7 @@ def build_analysis(
     meta = probe(video)
     fps = meta["fps"]
     n = len(all_dets)
-    court = Court(np.array(job.corners))
+    court = Court(np.array(job.corners), job.profile.court)
     project_detections(all_dets, court)
     pps = job.players_per_side
     cfg = TrackerConfig(players_per_side=pps, fps=fps, flip_x=court.mirrored)
@@ -499,10 +507,18 @@ def background(video: Path, cache: Path | None) -> np.ndarray:
 
 
 def calibrate_camera(
-    video: Path, corners, width: int, height: int, focal: float | None, cache_dir: Path | None
+    video: Path,
+    corners,
+    width: int,
+    height: int,
+    focal: float | None,
+    cache_dir: Path | None,
+    spec: CourtSpec | None = None,
 ) -> Camera:
     bg = background(video, cache_dir / "background.jpg" if cache_dir else None)
-    return Camera.calibrate(Court(np.asarray(corners, dtype=np.float64)), width, height, bg, focal)
+    return Camera.calibrate(
+        Court(np.asarray(corners, dtype=np.float64), spec or sports.DEFAULT.court), width, height, bg, focal
+    )
 
 
 def trim_bounds(job: JobSettings, duration: float) -> tuple[float, float] | None:
@@ -641,7 +657,9 @@ def analyse(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _
         checkpoint()
     cam = None
     if shuttle is not None or takes.edited:
-        cam = calibrate_camera(video, job.corners, analysis.width, analysis.height, job.focal, out_dir)
+        cam = calibrate_camera(
+            video, job.corners, analysis.width, analysis.height, job.focal, out_dir, spec=job.profile.court
+        )
     if takes.edited:
         swapped = takes.settle_partners(analysis, cam)
         if swapped:
@@ -683,7 +701,7 @@ def video_takes(
 ) -> Takes:
     """The takes of the video (one, unless it was edited): see takes.py. `scanned`: what
     `scan_video` gave, when it was run already."""
-    project_detections(all_dets, Court(np.array(job.corners)))
+    project_detections(all_dets, Court(np.array(job.corners), job.profile.court))
     sim, diff = scanned if scanned is not None else scan_video(video, out_dir)
     return find_takes(sim, diff, all_dets, probe(video)["fps"])
 
