@@ -207,7 +207,7 @@ class Analysis:
     camera: object | None = None  # camera.Camera (3D calibration), when the shuttle is tracked
     coach: dict | None = None  # phase 3: coach.Coach.report() (point explanations, feedback)
     # a sport scored like tennis (sports.Sport.match): the format its score follows
-    match_format: object | None = None  # tennis_scoring.MatchFormat | None (None: rally points)
+    match_format: object | None = None  # core.scoring.MatchFormat | None (None: rally points)
     # edited videos (takes.py): frames shot by the main camera, and where the takes are
     on_air: np.ndarray | None = None  # (n,) bool; None: the whole video is one take of one camera
     takes: dict | None = None  # {"cuts": [s, ...], "off_air": [[s, s], ...]}

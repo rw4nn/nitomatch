@@ -30,20 +30,17 @@ Everything here is rule based and explainable on purpose (see knowledge/):
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import TYPE_CHECKING, Sequence
+from typing import Sequence
 
 import numpy as np
 
-if TYPE_CHECKING:
-    from .rally import Point
+from nitomatch.core.scoring import MatchFormat, RallyPoint, Score, match_from_rallies
 
 from .analysis import Analysis
 from .camera import Camera
 from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, SINGLES_INSET
 from .detect import L_ANK, L_HIP, L_SHO, NOSE, R_ANK, R_HIP, R_SHO
 from .scoring import Candidate, decode, game_over
-from . import tennis_scoring
-from .tennis_scoring import MatchFormat, Score
 from .trajectory import CONTACT_Z, Flight, FlightFitter, simulate
 
 L_WR, R_WR = 9, 10  # COCO wrists
@@ -2277,17 +2274,11 @@ def analyze_events(
     return ev, rallies, ev.timeline(rallies)
 
 
-def tennis_match(rallies: Sequence[Rally | Point], fmt: MatchFormat, start: Score | None = None) -> list[Score]:
+def tennis_match(rallies: Sequence[Rally | RallyPoint], fmt: MatchFormat, start: Score | None = None) -> list[Score]:
     """The score of a tennis-family match, point by point, from the rallies that decided a
-    winner. A rally the video could not decide (`winner_side` < 0) is skipped: it is not a
-    point, and the score of the points around it does not move.
-
-    Badminton scores differently (rally points to 21, decoded together with the service
-    courts by scoring.decode); this is the tennis-family path, where each rally is one point
-    and the rules of the game chain them into games, sets and the match.
-    """
-    winners = [r.winner_side for r in rallies if r.winner_side in (0, 1)]
-    return tennis_scoring.play(winners, fmt, start)
+    winner: the shared state machine of `nitomatch.core.scoring`, kept here as the name the
+    badminton events module has always exported."""
+    return match_from_rallies(rallies, fmt, start)
 
 
 def events_stats(analysis: Analysis, ev: EventAnalyzer, rallies: list[Rally]) -> dict:

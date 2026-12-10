@@ -17,13 +17,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.signal import savgol_filter
 
+from nitomatch.core.scoring import DEFAULT_FORMAT, POINT_NAMES
+
 from .analysis import INTENSITY_FULL_SPEED, Analysis
 from .config import env_raw
 from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, court_lines
 from .detect import SKELETON
 from .events import shuttle_speed
 from .i18n import shot_details, shot_label, strings
-from .tennis_scoring import BEACH_TENNIS, POINT_NAMES
 
 # BGR colours
 BG = (34, 24, 14)  # dark navy panel background
@@ -244,7 +245,7 @@ def fmt_time(t: float) -> str:
     return f"{int(m):02d}:{s:05.2f}"
 
 
-def tennis_point_labels(points, tiebreak: bool, fmt=BEACH_TENNIS) -> tuple[str, str, str]:
+def tennis_point_labels(points, tiebreak: bool, fmt=DEFAULT_FORMAT) -> tuple[str, str, str]:
     """The two big numbers of a tennis score, and the note to put between them (a key of the
     HUD strings): a tie-break shows plain counts, 40-40 with no advantage is a deciding point."""
     a, b = int(points[0]), int(points[1])
@@ -1236,7 +1237,7 @@ class HudRenderer:
         sets = (int(m[4]), int(m[5]))
         tiebreak = bool(timeline["tiebreak"][i])
         server = int(timeline["server"][i])
-        fmt = getattr(self.a, "match_format", None) or BEACH_TENNIS
+        fmt = getattr(self.a, "match_format", None) or DEFAULT_FORMAT
         left, right, note = tennis_point_labels(points, tiebreak, fmt)
 
         self.panel(img, x, y, pw, ph, title=self.t["score"])

@@ -15,6 +15,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
+from nitomatch.core.court import CourtSpec
+
 from .analysis import Analysis, PlayerTrack, clean_trajectory, ground_contact
 from . import replay
 from .camera import Camera, background_image
@@ -25,7 +27,6 @@ from .scoring import parse_scores
 from .coach import coach_report
 from .config import settings
 from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, Court
-from .courts import CourtSpec
 from . import sports
 from .detect import Detection, PoseDetector, foot_point
 from .events import analyze_events, events_stats, tennis_match

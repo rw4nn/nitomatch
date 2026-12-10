@@ -21,6 +21,7 @@ from starlette.background import BackgroundTask
 
 from PIL import Image
 
+from nitomatch.core.court import CourtSpec
 from nitomatch.sports.football.api import build_router as football_router
 from nitomatch.sports.football.app import App as FootballApp
 
@@ -28,7 +29,6 @@ from . import exchange, hud_preview, replay, service, sports
 from .config import DATA_DIR, ROOT_DIR, env_raw, settings
 from .export import match_document
 from .court_detect import snap_corners
-from .courts import CourtSpec
 from .jobs import JobStore
 from .pipeline import JobSettings, calibrate_camera, ensure_scene, preview_players
 from .scoring import check_sequence, parse_scores
