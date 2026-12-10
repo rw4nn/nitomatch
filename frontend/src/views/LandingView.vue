@@ -177,11 +177,14 @@ cd nitomatch
       </div>
       <div class="sports">
         <template v-for="s in SPORTS" :key="s.id">
-          <RouterLink v-if="s.status === 'available'" :to="s.route!" class="sport on">
+          <RouterLink v-if="s.status !== 'planned'" :to="s.route!" class="sport on">
             <SportIcon :id="s.id" :size="44" />
             <div class="s-body">
               <div class="s-name">
-                {{ t(`sports.${s.id}.name`) }} <span class="badge done">{{ t('landing.available') }}</span>
+                {{ t(`sports.${s.id}.name`) }}
+                <span class="badge" :class="s.status === 'available' ? 'done' : 'uploaded'">{{
+                  t(s.status === 'available' ? 'landing.available' : 'landing.preview')
+                }}</span>
               </div>
               <p class="small muted">{{ t(`sports.${s.id}.desc`) }}</p>
               <span class="s-meta small">{{ s.formats }}</span>

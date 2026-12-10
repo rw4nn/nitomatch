@@ -18,11 +18,13 @@ import {
 } from '../lib/api'
 import { defaultHud, playerColors, withDefaults } from '../lib/hud'
 import { type Box, others, replace, restore } from '../lib/pick'
+import { useSport } from '../lib/sport'
 import { badStep, parseScores } from '../lib/score'
 
 const { t, tm, n, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const { id: sportId, names: sportRoutes } = useSport()
 const id = route.params.id as string
 
 type Step = 'clip' | 'court' | 'players' | 'hud' | 'run'
@@ -532,6 +534,7 @@ async function start() {
     await api.start(id, {
       corners: corners.value,
       mode: mode.value,
+      sport: sportId.value,
       init_time: frameTime.value,
       team_names: teamNames.value,
       player_names: playerNames.value.slice(0, nPlayers.value),
@@ -548,7 +551,7 @@ async function start() {
       player_boxes: playerBoxes.value,
     })
     clearDraft()
-    router.push({ name: 'job', params: { id } })
+    router.push({ name: sportRoutes.value.job, params: { id } })
   } catch (e) {
     error.value = (e as Error).message
     busy.value = null

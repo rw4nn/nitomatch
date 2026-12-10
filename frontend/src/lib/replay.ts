@@ -47,7 +47,8 @@ export const SRC = { none: 0, fit: 1, plane: 2, rough: 3, interp: 4 } as const
 
 export interface ReplayScene {
   version: number
-  sport: 'badminton'
+  /** the sport the scene was built for (sports.ts) */
+  sport: string
   /** frames per second of the arrays */
   fps: number
   /** video time of frame 0 (s) */

@@ -22,6 +22,10 @@ export default {
     openApp: 'Open the app',
   },
   sports: {
+    beach_tennis: {
+      name: 'Beach tennis',
+      desc: 'Ball struck before it bounces, 16 × 8 m court, 1.70 m net, no-ad games and tie-break sets. The app runs; the ball tracker is in progress.',
+    },
     badminton: {
       name: 'Badminton',
       desc: 'Players, 3D shuttle, shots, decoded score, stats and coaching. Singles and doubles.',
@@ -81,6 +85,7 @@ export default {
       'Badminton and five-a-side football are ready. Other sports are coming, each with its own rules, ball and shots, in the same app.',
     available: 'Available',
     soon: 'Coming soon',
+    preview: 'Preview',
     sportsHelp: 'Want to help add a sport?',
     sportsHelpLink: 'Read the multi-sport architecture',
     howKicker: 'How it works',

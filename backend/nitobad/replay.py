@@ -27,8 +27,9 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import savgol_filter
 
-from .camera import NET_CENTER_H, NET_POST_H, Camera
-from .court import COURT_LENGTH, COURT_WIDTH, NET_Y
+from . import sports
+from .camera import Camera
+from .court import COURT_LENGTH, COURT_WIDTH
 from .trajectory import CONTACT_Z, MAX_V0, simulate
 
 SRC_NONE, SRC_FIT, SRC_PLANE, SRC_ROUGH, SRC_INTERP = 0, 1, 2, 3, 4
@@ -417,20 +418,23 @@ def build(job_dir: Path, stats: dict, t0: float, t1: float) -> dict:
 
     centre = cam.center
     fwd = cam.R[2]
+    # the court of the sport the job was analysed as: the 3D replay draws its box and its net
+    profile = sports.sport((stats.get("settings") or {}).get("sport") or "badminton")
+    spec = profile.court
     return {
         "version": 1,
-        "sport": "badminton",
+        "sport": profile.id,
         "fps": round(out_fps, 3),
         "t0": round(float(frames[0] / fps), 3) if len(frames) else t0,
         "n": int(len(frames)),
         "mode": stats.get("mode", "doubles"),
         "teams": stats.get("team_names") or [t["name"] for t in stats.get("teams", [])],
         "court": {
-            "width": COURT_WIDTH,
-            "length": COURT_LENGTH,
-            "net_y": NET_Y,
-            "net_post_h": NET_POST_H,
-            "net_center_h": NET_CENTER_H,
+            "width": spec.width,
+            "length": spec.length,
+            "net_y": spec.net_y,
+            "net_post_h": spec.net_post_h,
+            "net_center_h": spec.net_center_h,
         },
         "camera": {
             "position": _r(centre, 2),

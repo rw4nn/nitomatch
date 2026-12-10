@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import JobExport from '../components/JobExport.vue'
 import JobResults from '../components/JobResults.vue'
 import MatchHead from '../components/match/MatchHead.vue'
+import { useSport } from '../lib/sport'
 import { api, fmtDuration, type Job, type JobSettings, type Stats } from '../lib/api'
 import { correctSeconds, type Corrections } from '../lib/corrections'
 import { about } from '../lib/review'
@@ -12,6 +13,7 @@ import { about } from '../lib/review'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const { names: sportRoutes } = useSport()
 const id = route.params.id as string
 
 const job = ref<Job | null>(null)
@@ -180,7 +182,7 @@ async function remove() {
   if (!confirm(t('home.confirmDelete'))) return
   try {
     await api.remove(id)
-    router.push({ name: 'home' })
+    router.push({ name: sportRoutes.value.home })
   } catch (e) {
     alert((e as Error).message)
   }

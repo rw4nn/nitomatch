@@ -25,6 +25,17 @@ defineProps<{ id: SportId; size?: number }>()
       <path d="M24 15 L32 21 L29 30 H19 L16 21 Z" fill="currentColor" fill-opacity="0.25" />
       <path d="M24 15 V8 M32 21 L39 18 M29 30 L33 37 M19 30 L15 37 M16 21 L9 18" />
     </template>
+    <template v-else-if="id === 'beach_tennis'">
+      <!-- a paddle with no strings, and the ball it strikes out of the air -->
+      <path d="M19 21 C14 21 11 17 11 12 C11 7 14 4 19 4 H27 C32 4 35 7 35 12 C35 17 32 21 27 21 Z" />
+      <path d="M23 21 V39 M19 39 H27" />
+      <circle cx="17" cy="10" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="23" cy="10" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="29" cy="10" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="20" cy="16" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="26" cy="16" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="40" cy="8" r="3.2" />
+    </template>
     <template v-else-if="id === 'tennis'">
       <circle cx="24" cy="24" r="16" />
       <path d="M11 13 Q20 24 11 35 M37 13 Q28 24 37 35" />

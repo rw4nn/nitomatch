@@ -53,6 +53,25 @@ const pages: RouteRecordRaw[] = [
     component: SITE ? localOnly : () => import('./football/views/FootballMatch.vue'),
     meta: { app: true, sport: 'football' },
   },
+  // the same app for a second sport: same views, its own court, ball and score
+  {
+    path: '/beach-tennis',
+    name: 'beach-home',
+    component: SITE ? localOnly : () => import('./views/HomeView.vue'),
+    meta: { app: true, sport: 'beach_tennis' },
+  },
+  {
+    path: '/beach-tennis/jobs/:id/setup',
+    name: 'beach-setup',
+    component: SITE ? localOnly : () => import('./views/SetupView.vue'),
+    meta: { app: true, sport: 'beach_tennis' },
+  },
+  {
+    path: '/beach-tennis/jobs/:id',
+    name: 'beach-job',
+    component: SITE ? localOnly : () => import('./views/JobView.vue'),
+    meta: { app: true, sport: 'beach_tennis' },
+  },
   // links of the first versions
   { path: '/jobs/:id/setup', redirect: (to) => `/badminton/jobs/${to.params.id}/setup` },
   { path: '/jobs/:id', redirect: (to) => `/badminton/jobs/${to.params.id}` },

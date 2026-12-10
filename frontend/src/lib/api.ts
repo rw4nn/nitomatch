@@ -77,6 +77,8 @@ export interface HudPreviewRequest {
 export interface JobSettings {
   corners: Point[]
   mode: Mode
+  /** which sport profile the analysis runs with (sports.ts); the server defaults to badminton */
+  sport?: string
   init_time: number
   team_names: string[]
   player_names: string[]

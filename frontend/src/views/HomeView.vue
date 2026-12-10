@@ -3,9 +3,11 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, fmtDuration, NO_ANSWER, type Job } from '../lib/api'
+import { useSport } from '../lib/sport'
 
 const { t, d } = useI18n()
 const router = useRouter()
+const { names: sportRoutes } = useSport()
 const jobs = ref<Job[]>([])
 const dragging = ref(false)
 const uploading = ref<number | null>(null)
@@ -32,7 +34,7 @@ async function handle(files: FileList | null | undefined) {
   uploading.value = 0
   try {
     const job = await api.upload(file, (f) => (uploading.value = f))
-    router.push({ name: 'setup', params: { id: job.id } })
+    router.push({ name: sportRoutes.value.setup, params: { id: job.id } })
   } catch (e) {
     // no answer at all: the server is not running (yet), which "network error" does not tell
     const msg = (e as Error).message
@@ -48,7 +50,10 @@ function onDrop(e: DragEvent) {
 }
 
 function open(job: Job) {
-  router.push({ name: job.status === 'uploaded' ? 'setup' : 'job', params: { id: job.id } })
+  router.push({
+    name: job.status === 'uploaded' ? sportRoutes.value.setup : sportRoutes.value.job,
+    params: { id: job.id },
+  })
 }
 
 const active = (job: Job) => job.status === 'queued' || job.status === 'processing'
