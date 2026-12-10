@@ -88,6 +88,7 @@ def build(
     scene: str = "rally",
     player_boxes=None,
     spec: CourtSpec | None = None,
+    drag_l: float = 4.6,
 ) -> tuple[Analysis, np.ndarray, int]:
     spec = spec or BADMINTON
     o = HudOptions.from_dict(hud)
@@ -180,7 +181,7 @@ def build(
     hd /= np.linalg.norm(hd)
     el = np.radians(-9.0)
     v0 = np.array([hd[0] * np.cos(el), hd[1] * np.cos(el), np.sin(el)]) * 62.0
-    path = simulate(contact[None], v0[None], int(2 * fps), fps)[0]
+    path = simulate(contact[None], v0[None], int(2 * fps), fps, drag_l=drag_l)[0]
     ground = int(np.argmax(path[:, 2] <= 0)) or len(path) - 1
     landing = path[ground, :2]
     live = scene != "point"
@@ -268,7 +269,8 @@ def render(
     scene: str = "rally",
     player_boxes=None,
     spec: CourtSpec | None = None,
+    drag_l: float = 4.6,
 ) -> np.ndarray:
-    a, frame, i = build(video, fps, corners, mode, t, team_names, player_names, hud, scene, player_boxes, spec)
+    a, frame, i = build(video, fps, corners, mode, t, team_names, player_names, hud, scene, player_boxes, spec, drag_l)
     with _lock:
         return HudRenderer(a, HudOptions.from_dict(hud), text=_text).render(frame.copy(), i)

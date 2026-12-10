@@ -237,9 +237,14 @@ def _job(job_id: str) -> dict:
         raise HTTPException(404, "job not found")
 
 
+def _job_sport(job: dict) -> sports.Sport:
+    """The sport the job is analysed as: the one chosen when it was started."""
+    return sports.sport((job.get("settings") or {}).get("sport") or "badminton")
+
+
 def _job_spec(job: dict) -> CourtSpec:
-    """The court the job is analysed on: the sport chosen when it was started."""
-    return sports.sport((job.get("settings") or {}).get("sport") or "badminton").court
+    """The court of that sport."""
+    return _job_sport(job).court
 
 
 def _jpeg(frame, quality: int = 88) -> Response:
@@ -398,6 +403,7 @@ def hud_preview_frame(job_id: str, req: HudPreviewRequest):
         req.scene,
         req.player_boxes,
         spec=_job_spec(job),
+        drag_l=_job_sport(job).flight.drag_l,
     )
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
     if not ok:

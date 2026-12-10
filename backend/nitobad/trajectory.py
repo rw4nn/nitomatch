@@ -37,8 +37,12 @@ _GVEC = np.array([0.0, 0.0, -G])
 
 
 # ------------------------------------------------------------------ physics
-def simulate(p0: np.ndarray, v0: np.ndarray, n: int, fps: float, sub: int = SUB) -> np.ndarray:
+def simulate(p0: np.ndarray, v0: np.ndarray, n: int, fps: float, sub: int = SUB, drag_l: float = DRAG_L) -> np.ndarray:
     """Positions at frames 0..n after the start, batched: (B, 3) -> (B, n + 1, 3).
+
+    `drag_l` is L = vt^2 / g of the object in play: 4.6 m for a shuttle (terminal velocity
+    about 6.7 m/s), about 49 m for a depressurized tennis ball (~22 m/s). It is the one
+    number that decides the shape of a flight, so it comes from the sport, not from here.
 
     Strang splitting: drift + drag (exact: speed s/(1 + k s t) along a fixed
     direction, distance ln(1 + k s t)/k), then a gravity kick, then drift + drag."""
@@ -47,7 +51,7 @@ def simulate(p0: np.ndarray, v0: np.ndarray, n: int, fps: float, sub: int = SUB)
     h = 1.0 / (fps * sub)
     out = np.empty((p.shape[0], n + 1, 3))
     out[:, 0] = p
-    k = 1.0 / DRAG_L
+    k = 1.0 / drag_l
 
     def drag(p, v, tau):
         s = np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
@@ -176,9 +180,11 @@ class Flight:
 
 
 class FlightFitter:
-    def __init__(self, cam: Camera, fps: float):
+    def __init__(self, cam: Camera, fps: float, drag_l: float = DRAG_L):
         self.cam = cam
         self.fps = fps
+        # L = vt^2 / g of the object in play (see simulate): the sport brings its own
+        self.drag_l = float(drag_l)
         # image errors are measured in pixels of a 1080p image, so that the
         # tolerances below do not depend on the resolution of the video
         self.px = max(float(cam.height), 1.0) / 1080.0
@@ -188,7 +194,7 @@ class FlightFitter:
     ) -> np.ndarray:
         """Residuals for a batch of parameter vectors (B, 6) -> (B, m)."""
         th = np.atleast_2d(theta)
-        path = simulate(th[:, :3], th[:, 3:], n, self.fps)
+        path = simulate(th[:, :3], th[:, 3:], n, self.fps, drag_l=self.drag_l)
         res = []
         if len(obs_i):
             uv = self.cam.project(path[:, obs_i])  # (B, k, 2)
@@ -237,7 +243,7 @@ class FlightFitter:
         if end is not None:
             d = float(np.linalg.norm(np.asarray(end[0]) - sxy))
             T = n / self.fps
-            vh0 = DRAG_L * (np.exp(min(d, 25) / DRAG_L) - 1) / max(T, 1e-3)
+            vh0 = self.drag_l * (np.exp(min(d, 25) / self.drag_l) - 1) / max(T, 1e-3)
             speeds = [vh0 * 0.8, vh0 * 1.3]
             vzs = [-6.0, 2.0, 10.0]
         else:
@@ -250,7 +256,7 @@ class FlightFitter:
         outliers = 0
         if len(obs_i) >= 6:
             # drop gross outliers (false detections, a second shuttle...) and refit
-            path = simulate(best[:3], best[3:], n, self.fps)[0]
+            path = simulate(best[:3], best[3:], n, self.fps, drag_l=self.drag_l)[0]
             err = np.linalg.norm(self.cam.project(path[obs_i]) - obs_uv, axis=1) / self.px
             keep = err < max(4 * PX_SIGMA, 3 * float(np.median(err)))
             if 0 < (~keep).sum() and keep.sum() >= 5:
@@ -259,7 +265,7 @@ class FlightFitter:
                 best = X[0]
                 outliers = int((~keep).sum())
         th = best
-        path = simulate(th[:3], th[3:], n, self.fps)[0]
+        path = simulate(th[:3], th[3:], n, self.fps, drag_l=self.drag_l)[0]
         rms_tail = 0.0
         if len(obs_i):
             err = np.linalg.norm(self.cam.project(path[obs_i]) - obs_uv, axis=1) / self.px
@@ -354,7 +360,7 @@ class FlightFitter:
         """Fly on until the floor: landing point, net crossing, apex."""
         net_y = self.cam.spec.net_y
         m = int(max_s * self.fps)
-        path = simulate(fl.p0, fl.v0, m, self.fps)[0]
+        path = simulate(fl.p0, fl.v0, m, self.fps, drag_l=self.drag_l)[0]
         below = np.nonzero(path[1:, 2] <= 0)[0]
         if len(below):
             j = int(below[0]) + 1

@@ -281,12 +281,13 @@ class EventAnalyzer:
         score_sequence: list | None = None,
         hit_overrides: dict | None = None,
         handed: dict | None = None,
+        drag_l: float = DRAG_L,
     ):
         self.a = analysis
         # racket hand chosen by the user for some players: {pid: "left" | "right"}
         self.chosen_hands = {int(k): v for k, v in (handed or {}).items() if v in ("left", "right")}
         self.cam = camera
-        self.fitter = FlightFitter(camera, analysis.fps) if camera is not None else None
+        self.fitter = FlightFitter(camera, analysis.fps, drag_l) if camera is not None else None
         self.flights: dict[int, Flight] = {}  # hit frame -> fitted flight
         self._contacts: dict[int, str] = {}
         self._feat: dict[int, dict] = {}  # hit frame -> shot features measured on its plane
@@ -2252,9 +2253,19 @@ def analyze_events(
     score_sequence=None,
     hit_overrides: dict | None = None,
     handed: dict | None = None,
+    drag_l: float = DRAG_L,
 ) -> tuple[EventAnalyzer, list[Rally], dict]:
     ev = EventAnalyzer(
-        analysis, shuttle_raw, score_start, overrides, camera, score_final, score_sequence, hit_overrides, handed
+        analysis,
+        shuttle_raw,
+        score_start,
+        overrides,
+        camera,
+        score_final,
+        score_sequence,
+        hit_overrides,
+        handed,
+        drag_l=drag_l,
     )
     rallies = ev.build()
     return ev, rallies, ev.timeline(rallies)

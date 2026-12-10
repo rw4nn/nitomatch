@@ -677,6 +677,7 @@ def analyse(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _
             parse_scores(run.score_sequence) or None,
             run.hit_overrides,
             run.handed,
+            drag_l=run.profile.flight.drag_l,
         )
         analysis.shuttle_xy, analysis.rallies, analysis.timeline = ev.xy, rallies, timeline
     if takes.edited:
