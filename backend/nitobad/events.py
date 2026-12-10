@@ -38,6 +38,8 @@ from .camera import Camera
 from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, SINGLES_INSET
 from .detect import L_ANK, L_HIP, L_SHO, NOSE, R_ANK, R_HIP, R_SHO
 from .scoring import Candidate, decode, game_over
+from . import tennis_scoring
+from .tennis_scoring import MatchFormat, Score
 from .trajectory import CONTACT_Z, Flight, FlightFitter, simulate
 
 L_WR, R_WR = 9, 10  # COCO wrists
@@ -2269,6 +2271,19 @@ def analyze_events(
     )
     rallies = ev.build()
     return ev, rallies, ev.timeline(rallies)
+
+
+def tennis_match(rallies: list[Rally], fmt: MatchFormat, start: Score | None = None) -> list[Score]:
+    """The score of a tennis-family match, point by point, from the rallies that decided a
+    winner. A rally the video could not decide (`winner_side` < 0) is skipped: it is not a
+    point, and the score of the points around it does not move.
+
+    Badminton scores differently (rally points to 21, decoded together with the service
+    courts by scoring.decode); this is the tennis-family path, where each rally is one point
+    and the rules of the game chain them into games, sets and the match.
+    """
+    winners = [r.winner_side for r in rallies if r.winner_side in (0, 1)]
+    return tennis_scoring.play(winners, fmt, start)
 
 
 def events_stats(analysis: Analysis, ev: EventAnalyzer, rallies: list[Rally]) -> dict:

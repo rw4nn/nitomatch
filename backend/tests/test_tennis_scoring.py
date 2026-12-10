@@ -115,3 +115,22 @@ def test_label_and_final_score():
     assert end.over and end.sets == (2, 0)
     label = end.label()
     assert label["sets"] == [2, 0] and label["last_set"] == [6, 0] and label["over"] is True
+
+
+def test_the_match_of_a_video_comes_from_the_rallies_that_decided_a_winner():
+    from nitobad.events import Rally, tennis_match
+
+    def rally(winner):
+        r = Rally(index=0, start=0, end=10)
+        r.winner_side = winner
+        return r
+
+    # 1 wins the first point, then 0 wins four in a row: one no-ad game to side 0
+    rallies = [rally(1), rally(0), rally(0), rally(0), rally(0)]
+    scores = tennis_match(rallies, BEACH_TENNIS)
+    assert len(scores) == len(rallies) + 1
+    assert scores[-1].games == (1, 0)
+    # a rally nobody won moves no score
+    skipped = tennis_match([rally(0), rally(-1), rally(0)], BEACH_TENNIS)
+    assert [s.points for s in skipped] == [(0, 0), (1, 0), (2, 0)]
+    assert tennis_match([], BEACH_TENNIS)[-1].label()["games"] == [0, 0]

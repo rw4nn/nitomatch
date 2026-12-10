@@ -28,7 +28,7 @@ from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, Court
 from .courts import CourtSpec
 from . import sports
 from .detect import Detection, PoseDetector, foot_point
-from .events import analyze_events, events_stats
+from .events import analyze_events, events_stats, tennis_match
 from .hud import HudOptions, HudRenderer, player_colors
 from .i18n import strings
 from .memory import free_gpu, is_out_of_memory
@@ -769,6 +769,14 @@ def run(video: Path, out_dir: Path, job: JobSettings, progress: Progress = _noop
     events = events_stats(analysis, ev, analysis.rallies) if ev is not None else None
     stats = analysis.stats()
     stats["events"] = events
+    # a sport scored like tennis (beach tennis): its points, games and sets, rally by rally
+    if job.profile.match is not None:
+        scores = tennis_match(getattr(analysis, "rallies", None) or [], job.profile.match)
+        stats["match"] = {
+            "scoring": job.profile.scoring,
+            "points": [s.label(job.profile.match) for s in scores],
+            "end": scores[-1].label(job.profile.match),
+        }
     stats["coach"] = analysis.coach
     stats["team_names"] = analysis.team_names
     stats["takes"] = analysis.takes
