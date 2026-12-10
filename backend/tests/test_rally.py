@@ -8,10 +8,20 @@ the 16 x 8 m court) to show the chain physics -> landing -> point decision.
 import numpy as np
 import pytest
 
-from nitobad.courts import BEACH_TENNIS, BADMINTON
-from nitobad.rally import NET, OUT, UNDECIDED, WINNER, Point, decide, from_contacts, winners
-from nitobad.sports import BALL
+from nitobad.courts import BADMINTON
 from nitobad.trajectory import simulate
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS
+from nitomatch.sports.beach_tennis.rally import (
+    NET,
+    OUT,
+    UNDECIDED,
+    WINNER,
+    Point,
+    decide,
+    from_contacts,
+    winners,
+)
+from nitomatch.sports.beach_tennis.sport import BALL
 
 
 def test_a_ball_landing_in_the_opponents_court_wins_the_point():
@@ -86,7 +96,7 @@ def test_a_point_whose_landing_was_missed_stays_undecided():
 
 def test_the_points_of_a_video_give_the_score_of_a_tennis_family_match():
     from nitobad.events import tennis_match
-    from nitobad.tennis_scoring import BEACH_TENNIS as MATCH
+    from nitomatch.sports.beach_tennis.match import BEACH_TENNIS as MATCH
 
     # four points, all won by side 0: the last contact is side 0's, the ball lands in side 1's court
     hits, landings = [], []

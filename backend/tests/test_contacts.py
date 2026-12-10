@@ -9,11 +9,11 @@ must find three contacts, in order, each given to the right side and the right p
 import numpy as np
 
 from nitobad.camera import Camera
-from nitobad.contacts import Body, clean, detect_contacts
 from nitobad.court import Court
-from nitobad.courts import BEACH_TENNIS
-from nitobad.sports import BALL
 from nitobad.trajectory import simulate
+from nitomatch.sports.beach_tennis.contacts import Body, clean, detect_contacts
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS
+from nitomatch.sports.beach_tennis.sport import BALL
 
 FPS = 30.0
 IMG = np.array([[300.0, 1000.0], [1600.0, 1000.0], [1150.0, 420.0], [700.0, 420.0]])
@@ -104,8 +104,8 @@ def test_two_contacts_of_the_same_side_keep_only_the_stronger():
 def test_a_synthetic_rally_becomes_a_point_and_a_score():
     """The whole chain without a video: track -> contacts -> points -> score."""
     from nitobad.events import tennis_match
-    from nitobad.rally import from_contacts, winners
-    from nitobad.tennis_scoring import BEACH_TENNIS as MATCH
+    from nitomatch.sports.beach_tennis.match import BEACH_TENNIS as MATCH
+    from nitomatch.sports.beach_tennis.rally import from_contacts, winners
 
     path, _, landing = rally()
     contacts = detect_contacts(track_of(path), bodies(path, [(0, 30), (2, 60), (1, 90)]), FPS)

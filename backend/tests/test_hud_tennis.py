@@ -4,10 +4,11 @@ import numpy as np
 
 from nitobad.analysis import Analysis, PlayerTrack
 from nitobad.court import Court
-from nitobad.courts import BEACH_TENNIS
 from nitobad.hud import HudOptions, HudRenderer, player_colors, tennis_point_labels
-from nitobad.rally import Point, score_arrays
-from nitobad.tennis_scoring import BEACH_TENNIS as FMT, play
+from nitomatch.core.scoring import play
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS
+from nitomatch.sports.beach_tennis.match import BEACH_TENNIS as FMT
+from nitomatch.sports.beach_tennis.rally import Point, score_arrays
 
 
 def test_the_points_of_a_game_are_named_the_way_tennis_names_them():

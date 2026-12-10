@@ -7,15 +7,14 @@ a 10-point match tie-break in place of the deciding set, service alternating eve
 
 import pytest
 
-from nitobad.tennis_scoring import (
-    BEACH_TENNIS,
+from nitomatch.core.scoring import (
     DECIDING,
-    TENNIS,
     MatchFormat,
     Score,
     final_score,
     play,
 )
+from nitomatch.sports.beach_tennis.match import BEACH_TENNIS, TENNIS
 
 
 def games(n: int, winner: int, fmt: MatchFormat = BEACH_TENNIS) -> list[int]:

@@ -11,15 +11,17 @@ import pytest
 from nitobad import sports
 from nitobad.camera import Camera
 from nitobad.court import Court
-from nitobad.courts import BEACH_TENNIS, BADMINTON
-from nitobad.sports import BALL, SHUTTLE
+from nitobad.courts import BADMINTON
+from nitobad.sports import SHUTTLE
 from nitobad.trajectory import Flight, FlightFitter, simulate
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS
+from nitomatch.sports.beach_tennis.sport import BALL
 
 
 def test_the_two_objects_have_the_terminal_speed_they_are_known_for():
     assert SHUTTLE.terminal_speed == pytest.approx(6.7, abs=0.05)  # shuttlecock, ~6.7 m/s
     assert BALL.terminal_speed == pytest.approx(21.9, abs=0.3)  # depressurized ball, ~22 m/s
-    assert sports.BEACH_TENNIS.flight is BALL and sports.BADMINTON.flight is SHUTTLE
+    assert sports.sport("beach_tennis").flight is BALL and sports.BADMINTON.flight is SHUTTLE
 
 
 def test_the_same_throw_does_not_fly_the_same_way():

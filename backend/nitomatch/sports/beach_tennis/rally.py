@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .courts import CourtSpec
+from nitomatch.core.court import CourtSpec
 
 # Two contacts further apart than this are not the same point. A beach tennis rally is
 # short and fast (the ball is volleyed), so this only splits genuinely different points.
@@ -135,9 +135,9 @@ def score_arrays(points: list[Point], scores, n_frames: int) -> dict:
     """Per-frame score, in the shape the HUD draws: points of the game, games of the set,
     sets won, who serves.
 
-    `scores` is what tennis_scoring.play returns for these points: one state before the
-    first point, one after each of them. During a point the score is the one that point
-    started from; once it is over, the screen shows the score it produced.
+    `scores` is what `nitomatch.core.scoring.play` returns for these points: one state
+    before the first point, one after each of them. During a point the score is the one that
+    point started from; once it is over, the screen shows the score it produced.
     """
     n = max(0, int(n_frames))
     out = {

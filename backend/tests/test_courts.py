@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 
 from nitobad.court import COURT_CORNERS, COURT_LENGTH, COURT_WIDTH, NET_Y, Court, court_lines
-from nitobad.courts import BEACH_TENNIS, BEACH_TENNIS_MEN, BADMINTON, SPORTS
+from nitobad.courts import BADMINTON
+from nitobad.sports import SPORTS
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS, BEACH_TENNIS_MEN
 
 
 def test_badminton_spec_matches_the_constants_the_engine_used():
@@ -59,6 +61,6 @@ def test_a_court_without_a_spec_is_still_a_badminton_court():
 
 
 def test_sports_registry():
-    assert SPORTS["badminton"] is BADMINTON
-    assert SPORTS["beach_tennis"] is BEACH_TENNIS
-    assert SPORTS["beach_tennis_men"].net_center_h == 1.80
+    assert SPORTS["badminton"].court is BADMINTON
+    assert SPORTS["beach_tennis"].court is BEACH_TENNIS
+    assert SPORTS["beach_tennis_men"].court.net_center_h == 1.80

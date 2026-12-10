@@ -11,11 +11,15 @@ A sport is a small profile the pipeline asks for by id, instead of testing
 Badminton is the default everywhere, so a job that names no sport is analysed exactly as
 before. A profile registers itself when its module is imported: the badminton engine does it
 in `nitobad.sports`, a sport package in its own `__init__.py`. This module knows no sport and
-imports none of them, so `nitomatch.core` imports alone.
+imports none of them at module level, so `nitomatch.core` imports on its own; the sport
+packages are loaded lazily, the first time a profile is asked for. A process that imports the
+core alone therefore sees the packages it loads and nothing of badminton: `sport(None)` is
+badminton once the engine is imported, which every caller of the pipeline does.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .court import CourtSpec
@@ -61,13 +65,51 @@ class Sport:
         }
 
 
-# The profiles registered so far, by id. Each sport module adds its own when imported.
-SPORTS: dict[str, Sport] = {}
+class _Registry(Mapping):
+    """The profiles registered so far, by id, loaded from the sport packages on first read.
+
+    Read-only and lazy: a plain dict would force this module to import the sport packages
+    when it is imported, and they import it back. Reading the registry is what loads them,
+    once; `register()` writes to the dict behind it.
+    """
+
+    def __getitem__(self, key: str) -> Sport:
+        _load_packages()
+        return _REGISTRY[key]
+
+    def __iter__(self):
+        _load_packages()
+        return iter(_REGISTRY)
+
+    def __len__(self) -> int:
+        _load_packages()
+        return len(_REGISTRY)
+
+
+# The profiles, by id. Each sport module adds its own when imported.
+_REGISTRY: dict[str, Sport] = {}
+SPORTS: Mapping[str, Sport] = _Registry()
+
+_LOADED = False
+
+
+def _load_packages() -> None:
+    """Import the sport packages, which register their profiles when imported.
+
+    Lazy on purpose: `nitomatch.core` must import alone (the packages import it back), so
+    they are only imported when a profile is actually asked for. The flag is set before the
+    imports, so a package reading the registry while it loads does not come back here.
+    """
+    global _LOADED
+    if _LOADED:
+        return
+    _LOADED = True
+    from nitomatch.sports import beach_tennis  # noqa: F401  (registers its profiles on import)
 
 
 def register(profile: Sport) -> None:
     """Add a profile to the registry, replacing the one of the same id (idempotent)."""
-    SPORTS[profile.id] = profile
+    _REGISTRY[profile.id] = profile
 
 
 def sport(sport_id: str | None) -> Sport:

@@ -3,10 +3,10 @@
 import pytest
 
 from nitobad import sports
-from nitobad.courts import BEACH_TENNIS as BEACH_TENNIS_COURT
 from nitobad.courts import BADMINTON as BADMINTON_COURT
 from nitobad.pipeline import JobSettings
-from nitobad.tennis_scoring import BEACH_TENNIS as BEACH_TENNIS_MATCH
+from nitomatch.sports.beach_tennis.court import BEACH_TENNIS as BEACH_TENNIS_COURT
+from nitomatch.sports.beach_tennis.match import BEACH_TENNIS as BEACH_TENNIS_MATCH
 
 
 def test_the_registry_lists_badminton_and_beach_tennis():
@@ -26,7 +26,7 @@ def test_an_unknown_sport_is_refused_and_an_empty_one_is_badminton():
 
 
 def test_a_sport_describes_itself_for_the_app():
-    j = sports.BEACH_TENNIS.to_json()
+    j = sports.sport("beach_tennis").to_json()
     assert j["id"] == "beach_tennis"
     assert j["court"]["length"] == 16.0 and j["court"]["width"] == 8.0
     assert j["court"]["singles_width"] == 4.5

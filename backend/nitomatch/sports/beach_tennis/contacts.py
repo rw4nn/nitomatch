@@ -1,15 +1,15 @@
 """Contacts between a racket and the ball, read from a ball track.
 
 The physics does the work. Between two contacts the ball only feels gravity and air drag,
-and a beach tennis ball barely feels the air at all (L ~ 49 m, see sports.FlightSpec): its
-image speed goes on almost unchanged, so **a change of speed that free flight cannot explain
-is a racket (or the sand)**. Each candidate is then given to the player whose feet it is
-nearest, within a racket's reach, and two contacts of the same side in a row mean one of
-them was not a contact (the ball was not touched twice by the same side).
+and a beach tennis ball barely feels the air at all (L ~ 49 m, see `sport.BALL`): its image
+speed goes on almost unchanged, so **a change of speed that free flight cannot explain is a
+racket (or the sand)**. Each candidate is then given to the player whose feet it is nearest,
+within a racket's reach, and two contacts of the same side in a row mean one of them was not
+a contact (the ball was not touched twice by the same side).
 
-This is the same idea as the shuttle's contact detector in events.py, without the badminton
-odds and ends: no service setup, no shot taxonomy, no rebound. It takes a track and the
-players, so it can be tested on a synthetic flight — which is what the tests do, until a
+This is the same idea as the shuttle's contact detector of the badminton engine, without the
+badminton odds and ends: no service setup, no shot taxonomy, no rebound. It takes a track and
+the players, so it can be tested on a synthetic flight — which is what the tests do, until a
 real ball track exists.
 """
 
