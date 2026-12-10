@@ -1,10 +1,15 @@
-"""Badminton court model and image <-> court homography.
+"""Court model and image <-> court homography.
 
-Court coordinate system (metres, BWF dimensions):
+Court coordinate system (metres, BWF dimensions for badminton, the default):
     x : across the court, 0 .. 6.10 (doubles width)
     y : along the court,  0 .. 13.40 (baseline of side A -> baseline of side B)
 The net is at y = 6.70. Side A (y < 6.70) is the half whose baseline was
 clicked first during calibration (usually the camera side).
+
+The dimensions themselves live in `courts.py`: another sport brings its own `CourtSpec`,
+and the same homography, camera and tracking code applies. A `Court` built without a
+spec is a badminton court, which is what every existing analysis and test expects; the
+module constants below stay for the modules that still read them directly.
 """
 
 from __future__ import annotations
@@ -14,44 +19,23 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-COURT_LENGTH = 13.40
-COURT_WIDTH = 6.10
-NET_Y = COURT_LENGTH / 2
-SINGLES_INSET = 0.46  # singles sideline is 0.46 m inside the doubles one
+from .courts import BADMINTON, CourtSpec, Segment
+
+COURT_LENGTH = BADMINTON.length
+COURT_WIDTH = BADMINTON.width
+NET_Y = BADMINTON.net_y
+SINGLES_INSET = BADMINTON.singles_inset
 SHORT_SERVICE_FROM_NET = 1.98
 LONG_SERVICE_DOUBLES = 0.76  # doubles long service line, from the back boundary
 
 # Order expected from the UI: the 4 outer corners, going around the court,
 # starting with the two corners of side A's baseline.
-COURT_CORNERS = np.array(
-    [[0.0, 0.0], [COURT_WIDTH, 0.0], [COURT_WIDTH, COURT_LENGTH], [0.0, COURT_LENGTH]],
-    dtype=np.float64,
-)
+COURT_CORNERS = BADMINTON.corners()
 
 
-def court_lines() -> list[tuple[tuple[float, float], tuple[float, float]]]:
-    """All painted lines of a badminton court, as segments in court metres."""
-    w, l = COURT_WIDTH, COURT_LENGTH
-    si = SINGLES_INSET
-    ss_a = NET_Y - SHORT_SERVICE_FROM_NET
-    ss_b = NET_Y + SHORT_SERVICE_FROM_NET
-    ls_a = LONG_SERVICE_DOUBLES
-    ls_b = l - LONG_SERVICE_DOUBLES
-    cx = w / 2
-    return [
-        ((0, 0), (w, 0)),
-        ((0, l), (w, l)),  # baselines
-        ((0, 0), (0, l)),
-        ((w, 0), (w, l)),  # doubles sidelines
-        ((si, 0), (si, l)),
-        ((w - si, 0), (w - si, l)),  # singles sidelines
-        ((0, ls_a), (w, ls_a)),
-        ((0, ls_b), (w, ls_b)),  # doubles long service lines
-        ((0, ss_a), (w, ss_a)),
-        ((0, ss_b), (w, ss_b)),  # short service lines
-        ((cx, 0), (cx, ss_a)),
-        ((cx, ss_b), (cx, l)),  # centre lines
-    ]
+def court_lines(spec: CourtSpec = BADMINTON) -> list[Segment]:
+    """All painted lines of a court, as segments in court metres."""
+    return list(spec.lines)
 
 
 def _signed_area(pts: np.ndarray) -> float:
@@ -64,7 +48,8 @@ def _signed_area(pts: np.ndarray) -> float:
 class Court:
     """Homography between image pixels and court metres."""
 
-    image_corners: np.ndarray  # (4, 2) pixels, same order as COURT_CORNERS
+    image_corners: np.ndarray  # (4, 2) pixels, same order as spec.corners()
+    spec: CourtSpec = BADMINTON
     # the corners were clicked the other way round (and swapped back): the order in which
     # the user saw the players (left to right) is the reverse of court x
     mirrored: bool = field(default=False, init=False)
@@ -81,9 +66,22 @@ class Court:
             self.mirrored = True
         self.image_corners = c
         self.H_court_to_img = cv2.getPerspectiveTransform(
-            COURT_CORNERS.astype(np.float32), self.image_corners.astype(np.float32)
+            self.spec.corners().astype(np.float32), self.image_corners.astype(np.float32)
         )
         self.H_img_to_court = np.linalg.inv(self.H_court_to_img)
+
+    # ------------------------------------------------------------- dimensions
+    @property
+    def length(self) -> float:
+        return self.spec.length
+
+    @property
+    def width(self) -> float:
+        return self.spec.width
+
+    @property
+    def net_y(self) -> float:
+        return self.spec.net_y
 
     # ------------------------------------------------------------------ mapping
     @staticmethod
@@ -116,19 +114,18 @@ class Court:
         a = self.to_image(np.array([p - [0.5, 0], p + [0.5, 0], p - [0, 0.5], p + [0, 0.5]]))
         return float((np.linalg.norm(a[1] - a[0]) + np.linalg.norm(a[3] - a[2])) / 2)
 
-    @staticmethod
-    def side_of(y: float) -> int:
+    def side_of(self, y: float) -> int:
         """0 for side A (y < net), 1 for side B."""
-        return 0 if y < NET_Y else 1
+        return self.spec.side_of(y)
 
-    @staticmethod
-    def inside(pos, margin: float = 0.0) -> bool:
-        x, y = pos
-        return -margin <= x <= COURT_WIDTH + margin and -margin <= y <= COURT_LENGTH + margin
+    def inside(self, pos, margin: float = 0.0, singles: bool = False) -> bool:
+        """Is a court point inside the playing area (doubles unless `singles`)?"""
+        return self.spec.inside(pos, margin, singles)
 
     def image_polygon(self, margin: float = 0.0) -> np.ndarray:
         m = margin
-        pts = np.array([[-m, -m], [COURT_WIDTH + m, -m], [COURT_WIDTH + m, COURT_LENGTH + m], [-m, COURT_LENGTH + m]])
+        w, l = self.width, self.length
+        pts = np.array([[-m, -m], [w + m, -m], [w + m, l + m], [-m, l + m]])
         return self.to_image(pts)
 
     def to_json(self) -> list[list[float]]:

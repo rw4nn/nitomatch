@@ -20,16 +20,17 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .court import COURT_CORNERS, COURT_WIDTH, NET_Y, Court
+from .court import Court
+from .courts import BADMINTON, CourtSpec
 
-NET_POST_H = 1.55  # m, net height at the posts (on the doubles sidelines)
-NET_CENTER_H = 1.524  # m, net height at the centre of the court
+# Badminton's net, kept as module constants for the callers that still read them directly.
+NET_POST_H = BADMINTON.net_post_h  # m, net height at the posts (on the doubles sidelines)
+NET_CENTER_H = BADMINTON.net_center_h  # m, net height at the centre of the court
 
 
-def net_height(x: np.ndarray | float) -> np.ndarray | float:
-    """Height of the net tape across the court (slight sag in the middle)."""
-    u = (np.asarray(x, dtype=np.float64) / COURT_WIDTH) * 2 - 1
-    return NET_CENTER_H + (NET_POST_H - NET_CENTER_H) * u**2
+def net_height(x: np.ndarray | float, spec: CourtSpec = BADMINTON) -> np.ndarray | float:
+    """Height of the net tape across the court: a sagging line, or a straight one."""
+    return spec.net_height(x)
 
 
 @dataclass
@@ -41,6 +42,7 @@ class Camera:
     height: int
     source: str = "homography"  # homography | net | manual | default
     corner_error: float = 0.0  # mean reprojection error of the 4 corners (px)
+    spec: CourtSpec = BADMINTON  # the court the camera was solved on
 
     @property
     def f(self) -> float:
@@ -108,11 +110,11 @@ class Camera:
 
     def net_polyline(self, n: int = 24) -> dict:
         """Image points of the net (posts + tape) for display / checks."""
-        x = np.linspace(0, COURT_WIDTH, n)
-        tape = np.stack([x, np.full(n, NET_Y), net_height(x)], axis=1)
+        x = np.linspace(0, self.spec.width, n)
+        tape = np.stack([x, np.full(n, self.spec.net_y), self.spec.net_height(x)], axis=1)
         posts = [
-            np.array([[0, NET_Y, 0], [0, NET_Y, NET_POST_H]]),
-            np.array([[COURT_WIDTH, NET_Y, 0], [COURT_WIDTH, NET_Y, NET_POST_H]]),
+            np.array([[0, self.spec.net_y, 0], [0, self.spec.net_y, self.spec.net_post_h]]),
+            np.array([[self.spec.width, self.spec.net_y, 0], [self.spec.width, self.spec.net_y, self.spec.net_post_h]]),
         ]
         return {"tape": self.project(tape).tolist(), "posts": [self.project(p).tolist() for p in posts]}
 
@@ -136,7 +138,7 @@ class Camera:
     def from_focal(cls, court: Court, width: int, height: int, f: float, source: str = "homography") -> "Camera":
         """Camera pose for a given focal length: planar PnP on the 4 court corners."""
         K = np.array([[f, 0, width / 2], [0, f, height / 2], [0, 0, 1.0]])
-        obj = np.hstack([COURT_CORNERS, np.zeros((4, 1))])
+        obj = np.hstack([court.spec.corners(), np.zeros((4, 1))])
         img = court.image_corners.astype(np.float64)
         ok, rvec, tvec = cv2.solvePnP(obj, img, K, None, flags=cv2.SOLVEPNP_IPPE)
         if not ok:
@@ -146,7 +148,7 @@ class Camera:
         if (-R.T @ t)[2] < 0:  # z must point up: the camera is above the floor
             R = R.copy()
             R[:, 2] = -R[:, 2]
-        cam = cls(K=K, R=R, t=t, width=width, height=height, source=source)
+        cam = cls(K=K, R=R, t=t, width=width, height=height, source=source, spec=court.spec)
         cam.corner_error = float(np.mean(np.linalg.norm(cam.project(obj) - img, axis=1)))
         return cam
 
@@ -198,8 +200,8 @@ class Camera:
         down = np.roll(gray, -d, axis=0)
         ridge = np.minimum(gray - up, gray - down)
         ridge = cv2.dilate(ridge, np.ones((3, 1), np.uint8))  # tolerate 1 px misalignment
-        x = np.linspace(0.12 * COURT_WIDTH, 0.88 * COURT_WIDTH, 60)
-        tape = np.stack([x, np.full_like(x, NET_Y), net_height(x)], axis=1)
+        x = np.linspace(0.12 * court.spec.width, 0.88 * court.spec.width, 60)
+        tape = np.stack([x, np.full_like(x, court.spec.net_y), court.spec.net_height(x)], axis=1)
 
         def score(f: float) -> float:
             cam = cls.from_focal(court, width, height, f)

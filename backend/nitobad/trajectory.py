@@ -21,9 +21,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .camera import Camera, net_height
+from .camera import Camera
 from .cancel import checkpoint
-from .court import COURT_LENGTH, COURT_WIDTH, NET_Y
+from .court import COURT_LENGTH, COURT_WIDTH
+from .courts import BADMINTON, CourtSpec
 
 G = 9.81
 DRAG_L = 4.6
@@ -124,6 +125,7 @@ class Flight:
     landing_frame: float = -1.0
     net_z: float | None = None  # height when crossing the net plane (None: never crosses)
     net_x: float | None = None
+    spec: CourtSpec = BADMINTON  # the court the flight was fitted on
     apex: float = 0.0
     last_obs_z: float = 0.0  # height at the last observation (short extrapolation = reliable)
     first_gap: int = 0  # frames between the hit and the first observation
@@ -146,7 +148,7 @@ class Flight:
     def net_clearance(self) -> float | None:
         if self.net_z is None or self.net_x is None:
             return None
-        return float(self.net_z - net_height(np.clip(self.net_x, 0, COURT_WIDTH)))
+        return float(self.net_z - self.spec.net_height(np.clip(self.net_x, 0, self.spec.width)))
 
     @property
     def crosses_net(self) -> bool:
@@ -279,6 +281,7 @@ class FlightFitter:
             last_obs_z=last_z,
             first_gap=first_gap,
             outliers=outliers,
+            spec=self.cam.spec,
         )
         start_err = float(np.linalg.norm(th[:2] - sxy))
         fl.ok = bool(
@@ -349,6 +352,7 @@ class FlightFitter:
 
     def _extend(self, fl: Flight, max_s: float = 5.0) -> None:
         """Fly on until the floor: landing point, net crossing, apex."""
+        net_y = self.cam.spec.net_y
         m = int(max_s * self.fps)
         path = simulate(fl.p0, fl.v0, m, self.fps)[0]
         below = np.nonzero(path[1:, 2] <= 0)[0]
@@ -361,10 +365,10 @@ class FlightFitter:
             path = np.vstack([path[:j], land[None]])
         fl.path = path
         fl.apex = float(path[:, 2].max())
-        side0 = np.sign(fl.p0[1] - NET_Y)
-        cross = np.nonzero(np.sign(path[:, 1] - NET_Y) != side0)[0]
+        side0 = np.sign(fl.p0[1] - net_y)
+        cross = np.nonzero(np.sign(path[:, 1] - net_y) != side0)[0]
         if len(cross):
             j = int(cross[0])
-            a = (NET_Y - path[j - 1, 1]) / (path[j, 1] - path[j - 1, 1])
+            a = (net_y - path[j - 1, 1]) / (path[j, 1] - path[j - 1, 1])
             pt = path[j - 1] + a * (path[j] - path[j - 1])
             fl.net_z, fl.net_x = float(pt[2]), float(pt[0])
