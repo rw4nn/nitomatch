@@ -1,4 +1,8 @@
-"""Tennis scoring (nitobad/tennis_scoring.py): the beach tennis score state machine.
+"""Tennis scoring (nitomatch/core/scoring.py): the beach tennis score state machine.
+
+The state machine is shared by every sport played like tennis; its defaults are the beach
+tennis format, and `match_format` is what a profile picks (nitomatch/sports/beach_tennis/
+match.py for the two beach tennis formats).
 
 Rules of Beach Tennis 2026: no-ad games (Rule 8a), tie-break sets to 6 games (Rule 7),
 a 10-point match tie-break in place of the deciding set, service alternating every game

@@ -1,4 +1,5 @@
-"""Contacts read from a ball track (nitobad/contacts.py), on synthetic but real flights.
+"""Contacts read from a ball track (nitomatch/sports/beach_tennis/contacts.py), on synthetic
+but real flights.
 
 The track is built by simulating actual beach tennis flights with the ball's drag and
 projecting them through a real camera: what the detector sees is what it would see on a

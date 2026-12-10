@@ -1,4 +1,4 @@
-"""Points of a sport where the ball may not bounce (nitobad/rally.py).
+"""Points of a sport where the ball may not bounce (nitomatch/sports/beach_tennis/rally.py).
 
 Beach tennis: struck out of the air, so the first contact with the ground ends the point.
 The rule is tested on its own, then with a ball flight actually simulated (the right drag,
