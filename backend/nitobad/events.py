@@ -30,8 +30,12 @@ Everything here is rule based and explainable on purpose (see knowledge/):
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from .rally import Point
 
 from .analysis import Analysis
 from .camera import Camera
@@ -2273,7 +2277,7 @@ def analyze_events(
     return ev, rallies, ev.timeline(rallies)
 
 
-def tennis_match(rallies: list[Rally], fmt: MatchFormat, start: Score | None = None) -> list[Score]:
+def tennis_match(rallies: Sequence[Rally | Point], fmt: MatchFormat, start: Score | None = None) -> list[Score]:
     """The score of a tennis-family match, point by point, from the rallies that decided a
     winner. A rally the video could not decide (`winner_side` < 0) is skipped: it is not a
     point, and the score of the points around it does not move.
