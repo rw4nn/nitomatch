@@ -26,6 +26,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from .courts import CourtSpec
 
 # Two contacts further apart than this are not the same point. A beach tennis rally is
@@ -127,3 +129,34 @@ def from_contacts(
 def winners(points: list[Point]) -> list[int]:
     """The winner of each decided point, in order: what a tennis-family score consumes."""
     return [p.winner_side for p in points if p.winner_side in (0, 1)]
+
+
+def score_arrays(points: list[Point], scores, n_frames: int) -> dict:
+    """Per-frame score, in the shape the HUD draws: points of the game, games of the set,
+    sets won, who serves.
+
+    `scores` is what tennis_scoring.play returns for these points: one state before the
+    first point, one after each of them. During a point the score is the one that point
+    started from; once it is over, the screen shows the score it produced.
+    """
+    n = max(0, int(n_frames))
+    out = {
+        "match": np.zeros((n, 6), np.int16),  # points A/B, games A/B, sets A/B
+        "server": np.zeros(n, np.int8),
+        "tiebreak": np.zeros(n, bool),
+        "over": np.zeros(n, bool),
+    }
+    if n == 0 or not scores:
+        return out
+    ends = np.array([p.end for p in points], dtype=np.int64)
+    frames = np.arange(n)
+    # how many points are finished at each frame = the index of the score in play
+    idx = np.searchsorted(ends, frames, side="right") if len(ends) else np.zeros(n, np.int64)
+    for k in np.unique(idx):
+        s = scores[min(int(k), len(scores) - 1)]
+        m = idx == k
+        out["match"][m] = (*s.points, *s.games, *s.sets)
+        out["server"][m] = s.server
+        out["tiebreak"][m] = bool(s.tiebreak or s.match_tiebreak)
+        out["over"][m] = bool(s.over)
+    return out

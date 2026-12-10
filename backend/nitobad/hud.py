@@ -23,6 +23,7 @@ from .court import COURT_LENGTH, COURT_WIDTH, NET_Y, court_lines
 from .detect import SKELETON
 from .events import shuttle_speed
 from .i18n import shot_details, shot_label, strings
+from .tennis_scoring import BEACH_TENNIS, POINT_NAMES
 
 # BGR colours
 BG = (34, 24, 14)  # dark navy panel background
@@ -243,6 +244,17 @@ def fmt_time(t: float) -> str:
     return f"{int(m):02d}:{s:05.2f}"
 
 
+def tennis_point_labels(points, tiebreak: bool, fmt=BEACH_TENNIS) -> tuple[str, str, str]:
+    """The two big numbers of a tennis score, and the note to put between them (a key of the
+    HUD strings): a tie-break shows plain counts, 40-40 with no advantage is a deciding point."""
+    a, b = int(points[0]), int(points[1])
+    if tiebreak:
+        return str(a), str(b), "tiebreak"
+    if fmt.no_ad and a >= 3 and b >= 3:
+        return POINT_NAMES[3], POINT_NAMES[3], "deciding"
+    return POINT_NAMES[min(a, 3)], POINT_NAMES[min(b, 3)], ""
+
+
 SMASH_RADAR_S = 2.0  # how long the smash radar shows a speed (never under a second)
 SMASH_RADAR_MAX_KMH = 400  # full scale of its gauge
 
@@ -359,7 +371,7 @@ class HudRenderer:
         for p in analysis.players:
             if p.pid < len(cols):
                 p.color = cols[p.pid]
-        self.has_events = analysis.timeline is not None
+        self.has_events = bool(analysis.timeline and "hits" in analysis.timeline)
         self._label_pos: dict[int, tuple[float, float]] = {}
         if self.has_events:
             self.hits = analysis.timeline["hits"]
@@ -485,6 +497,8 @@ class HudRenderer:
         o = self.o
         if not o.show_topbar:
             return []
+        timeline = self.a.timeline or {}
+        has_score = "score" in timeline or "match" in timeline
         if self.has_events:
             keys = (
                 ("rally_time", o.show_rally_time),
@@ -492,6 +506,9 @@ class HudRenderer:
                 ("shuttle", o.show_shuttle_panel),
                 ("score", o.show_score),
             )
+        elif has_score:
+            # a sport scored like tennis, without rallies yet: the score is all there is to show
+            keys = (("time", o.show_rally_time), ("mode", o.show_shot_count), ("score", o.show_score))
         else:
             keys = (("time", o.show_rally_time), ("mode", o.show_shot_count), ("peak", o.show_shuttle_panel))
         return [k for k, on in keys if on]
@@ -507,7 +524,9 @@ class HudRenderer:
             self.club_pos = (m if logo_corner[1] == "L" else W - m - cw, m if logo_corner[0] == "T" else H - m - ch)
         # top bar: left (after a top-left logo) or centred
         self.top_keys = self._top_panels()
-        self.top_pw, self.top_gap = S(230), S(10)
+        # a tennis score needs a little more room: points, games and sets on the same panel
+        is_tennis = "match" in (self.a.timeline or {})
+        self.top_pw, self.top_gap = (S(300) if is_tennis else S(230)), S(10)
         self.topbar_h = S(68)
         k = len(self.top_keys)
         tw = self.top_pw * k + self.top_gap * max(0, k - 1)
@@ -1191,6 +1210,9 @@ class HudRenderer:
             T.draw(img, t["searching"], x + pw - S(10), y + ph - S(12), S(13), self.DIM, "semi", "rb")
 
     def _top_score(self, img, i, x, y, pw, ph) -> None:
+        timeline = self.a.timeline or {}
+        if "match" in timeline:
+            return self._top_score_tennis(img, i, x, y, pw, ph)
         S, T = self.S, self.text
         self.panel(img, x, y, pw, ph, title=self.t["score"])
         sa, sb = (int(v) for v in self.a.timeline["score"][i])
@@ -1202,6 +1224,37 @@ class HudRenderer:
         T.draw(img, str(sb), mid + S(13), y + ph - S(8), S(27), cb, "bold", "lb")
         T.draw(img, self.a.team_names[0][:10], x + S(10), y + ph - S(10), S(12), ca, "semi", "lb")
         T.draw(img, self.a.team_names[1][:10], x + pw - S(10), y + ph - S(10), S(12), cb, "semi", "rb")
+
+    def _top_score_tennis(self, img, i, x, y, pw, ph) -> None:
+        """A tennis-family score: the points of the game in play (big), the games of the set
+        and the sets won above them, and a dot on the side that serves."""
+        S, T = self.S, self.text
+        timeline = self.a.timeline or {}
+        m = timeline["match"][i]
+        points = (int(m[0]), int(m[1]))
+        games = (int(m[2]), int(m[3]))
+        sets = (int(m[4]), int(m[5]))
+        tiebreak = bool(timeline["tiebreak"][i])
+        server = int(timeline["server"][i])
+        fmt = getattr(self.a, "match_format", None) or BEACH_TENNIS
+        left, right, note = tennis_point_labels(points, tiebreak, fmt)
+
+        self.panel(img, x, y, pw, ph, title=self.t["score"])
+        ca, cb = self.readable(self._team_color(0)), self.readable(self._team_color(1))
+        mid = x + pw // 2
+        T.draw(img, left, mid - S(18), y + ph - S(8), S(28), ca, "bold", "rb")
+        T.draw(img, "-", mid, y + ph - S(12), S(20), self.MUTED, "bold", "mb")
+        T.draw(img, right, mid + S(18), y + ph - S(8), S(28), cb, "bold", "lb")
+        # games of the set, then sets won, on one small line at the top of the panel
+        thin = S(11)
+        T.draw(img, f"{self.t['games']} {games[0]}-{games[1]}", x + S(10), y + S(24), thin, self.MUTED, "semi", "lt")
+        T.draw(img, f"{self.t['sets']} {sets[0]}-{sets[1]}", x + pw - S(10), y + S(24), thin, self.MUTED, "semi", "rt")
+        if note:
+            # in the title row, where nothing else is: a deciding point must read at a glance
+            T.draw(img, self.t.get(note, ""), x + pw - S(10), y + S(5), S(11), self.ACCENT, "bold", "rt")
+        # who serves: a dot beside that side's big number
+        dot_x = mid - S(64) if server == 0 else mid + S(64)
+        cv2.circle(img, (int(dot_x), int(y + ph - S(20))), max(2, S(4)), ca if server == 0 else cb, -1, cv2.LINE_AA)
 
     def _shuttle(self, img, i) -> None:
         S, T, a = self.S, self.text, self.a

@@ -51,6 +51,10 @@ HUD_STRINGS = {
         "in": "IN",
         "out_short": "OUT",
         "net_short": "FILET",
+        "games": "JEUX",
+        "sets": "SETS",
+        "deciding": "POINT DÉCISIF",
+        "tiebreak": "JEU DÉCISIF",
     },
     "en": {
         "time": "TIME",
@@ -94,6 +98,10 @@ HUD_STRINGS = {
         "in": "IN",
         "out_short": "OUT",
         "net_short": "NET",
+        "games": "GAMES",
+        "sets": "SETS",
+        "deciding": "DECIDING POINT",
+        "tiebreak": "TIE-BREAK",
     },
 }
 
